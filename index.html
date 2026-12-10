@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Gravity Timer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <section id="timer-view">
+      <div class="hex"><span id="time">00:00</span></div>
+      <p id="status">Activá los sensores y girá el celu</p>
+      <div class="row">
+        <button id="pause-btn" type="button">Pausar</button>
+        <button id="reset-btn" type="button">Reiniciar</button>
+      </div>
+    </section>
+
+    <section id="faces">
+      <h2>Caras</h2>
+      <ul id="face-list"></ul>
+    </section>
+
+    <section id="test-view" hidden>
+      <h2>Prueba de sensores</h2>
+      <p>Cara detectada: <strong id="detected">—</strong></p>
+      <pre id="raw">x: —  y: —  z: —</pre>
+    </section>
+
+    <nav class="row bottom">
+      <button id="sensors-btn" type="button">Activar sensores</button>
+      <button id="test-btn" type="button">Prueba</button>
+      <button id="settings-btn" type="button">Configurar</button>
+    </nav>
+
+    <dialog id="settings-dialog">
+      <form method="dialog" id="settings-form">
+        <h2>Minutos por cara</h2>
+        <p class="hint">0 = pausa. Girá el celu a cada cara para que arranque ese tiempo.</p>
+        <div id="settings-fields"></div>
+        <div class="row">
+          <button type="button" id="settings-cancel">Cancelar</button>
+          <button type="submit" value="save" id="settings-save">Guardar</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
