@@ -1,0 +1,8 @@
+{
+  "appId": "com.jonatanbiondo.gravitytimer",
+  "appName": "Gravity Timer",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

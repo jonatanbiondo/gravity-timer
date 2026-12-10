@@ -1,2 +1,5 @@
 node_modules/
 .vercel/
+www/
+android/app/build/
+android/.gradle/
