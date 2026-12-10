@@ -21,22 +21,26 @@
       </div>
     </section>
 
-    <section id="faces">
-      <h2>Caras</h2>
-      <ul id="face-list"></ul>
-    </section>
-
-    <section id="test-view" hidden>
-      <h2>Prueba de sensores</h2>
-      <p>Cara detectada: <strong id="detected">—</strong></p>
-      <pre id="raw">x: —  y: —  z: —</pre>
-    </section>
-
     <nav class="row bottom">
       <button id="sensors-btn" type="button">Activar sensores</button>
-      <button id="test-btn" type="button">Prueba</button>
-      <button id="settings-btn" type="button">Configurar</button>
+      <button id="menu-btn" type="button">Menú</button>
     </nav>
+
+    <dialog id="menu-dialog">
+      <form method="dialog">
+        <h2>Tiempos por cara</h2>
+        <ul id="face-list"></ul>
+        <div class="row">
+          <button type="button" id="menu-configure">Configurar</button>
+          <button type="button" id="menu-test">Prueba de sensores</button>
+          <button type="submit" value="close">Cerrar</button>
+        </div>
+        <section id="test-view" hidden>
+          <p>Cara detectada: <strong id="detected">—</strong></p>
+          <pre id="raw">x: —  y: —  z: —</pre>
+        </section>
+      </form>
+    </dialog>
 
     <dialog id="settings-dialog">
       <form method="dialog" id="settings-form">

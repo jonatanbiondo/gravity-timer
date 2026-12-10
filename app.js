@@ -16,7 +16,8 @@ const $ = (id) => document.getElementById(id);
 const els = {
   time: $('time'), status: $('status'), pause: $('pause-btn'), reset: $('reset-btn'),
   list: $('face-list'), testView: $('test-view'), detected: $('detected'), raw: $('raw'),
-  sensors: $('sensors-btn'), test: $('test-btn'), settings: $('settings-btn'),
+  sensors: $('sensors-btn'), menu: $('menu-btn'), menuDialog: $('menu-dialog'),
+  menuConfigure: $('menu-configure'), menuTest: $('menu-test'),
   dialog: $('settings-dialog'), fields: $('settings-fields'), form: $('settings-form'),
   cancel: $('settings-cancel'),
 };
@@ -205,11 +206,21 @@ els.reset.addEventListener('click', () => {
   update();
 });
 
-els.test.addEventListener('click', () => {
+els.menu.addEventListener('click', () => {
+  renderList();
+  els.menuDialog.showModal();
+});
+
+els.menuTest.addEventListener('click', () => {
   els.testView.hidden = !els.testView.hidden;
 });
 
-els.settings.addEventListener('click', () => {
+els.menuConfigure.addEventListener('click', () => {
+  els.menuDialog.close();
+  openSettings();
+});
+
+function openSettings() {
   els.fields.innerHTML = '';
   FACES.forEach((f) => {
     const row = document.createElement('label');
@@ -226,7 +237,7 @@ els.settings.addEventListener('click', () => {
     els.fields.append(row);
   });
   els.dialog.showModal();
-});
+}
 
 els.form.addEventListener('submit', (e) => {
   if (e.submitter && e.submitter.value === 'save') {
