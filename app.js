@@ -1,38 +1,70 @@
-// Gravity Timer: el acelerómetro detecta en qué cara está el celu y arranca el tiempo de esa cara.
+// Gravity Timer: el acelerómetro detecta en qué cara está el celu y arranca el tiempo asignado a esa cara.
 
 const FACES = [
-  { id: 'zp', label: 'Pantalla arriba', minutes: 5 },
-  { id: 'zn', label: 'Pantalla abajo', minutes: 10 },
-  { id: 'xp', label: 'Borde derecho', minutes: 15 },
-  { id: 'xn', label: 'Borde izquierdo', minutes: 25 },
-  { id: 'yp', label: 'Borde superior', minutes: 45 },
-  { id: 'yn', label: 'Borde inferior', minutes: 0 }, // 0 = pausa
+  { id: 'zp', label: 'Pantalla arriba', seconds: 300 },
+  { id: 'zn', label: 'Pantalla abajo', seconds: 600 },
+  { id: 'xp', label: 'Borde derecho', seconds: 900 },
+  { id: 'xn', label: 'Borde izquierdo', seconds: 1500 },
+  { id: 'yp', label: 'Borde superior', seconds: 2700 },
+  { id: 'yn', label: 'Borde inferior', seconds: 0 }, // 0 = pausa
 ];
 
+const FONTS = [
+  { id: 'digital', label: 'Digital', sample: '12:34' },
+  { id: 'sans', label: 'Moderna', sample: '12:34' },
+  { id: 'serif', label: 'Clásica', sample: '12:34' },
+];
+
+const MAX_SECONDS = 4 * 3600;
 const GRAVITY_MIN = 7.5;   // m/s²: por debajo, el celu está en movimiento o de canto
 const STABLE_MS = 400;     // cuánto tiempo debe quedarse en una cara para contar
+const RING_LEN = 600;      // largo del borde del hexágono (pathLength)
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  time: $('time'), status: $('status'), pause: $('pause-btn'), reset: $('reset-btn'),
-  list: $('face-list'), testView: $('test-view'), detected: $('detected'), raw: $('raw'),
-  sensors: $('sensors-btn'), menu: $('menu-btn'), menuDialog: $('menu-dialog'),
-  menuConfigure: $('menu-configure'), menuTest: $('menu-test'),
-  dialog: $('settings-dialog'), fields: $('settings-fields'), form: $('settings-form'),
-  cancel: $('settings-cancel'),
+  time: $('time'), faceName: $('face-name'), status: $('status'),
+  pause: $('pause-btn'), reset: $('reset-btn'), addMin: $('add-min-btn'), addSec: $('add-sec-btn'),
+  ring: $('hex-progress'), list: $('face-list'), testView: $('test-view'),
+  detected: $('detected'), raw: $('raw'), sensors: $('sensors-btn'), menu: $('menu-btn'),
+  menuDialog: $('menu-dialog'), menuConfigure: $('menu-configure'), menuTest: $('menu-test'),
+  dialog: $('settings-dialog'), fields: $('settings-fields'), fontOptions: $('font-options'),
+  form: $('settings-form'), cancel: $('settings-cancel'),
 };
 
 // ---------- Configuración ----------
+let font = 'digital';
+
+function fmt(sec) {
+  const t = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
+  const mmss = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return h > 0 ? `${h}:${mmss}` : mmss;
+}
+
 function loadConfig() {
   try {
-    const saved = JSON.parse(localStorage.getItem('gt-config') || 'null');
-    if (saved) FACES.forEach((f) => { if (Number.isFinite(saved[f.id])) f.minutes = saved[f.id]; });
+    const saved = JSON.parse(localStorage.getItem('gt-config-v2') || 'null');
+    if (saved && saved.faces) {
+      FACES.forEach((f) => {
+        const v = saved.faces[f.id];
+        if (Number.isFinite(v)) f.seconds = Math.min(MAX_SECONDS, Math.max(0, v));
+      });
+    }
+    if (saved && FONTS.some((f) => f.id === saved.font)) font = saved.font;
   } catch (_) { /* config dañada: usar valores por defecto */ }
+  applyFont();
 }
+
 function saveConfig() {
-  const cfg = {};
-  FACES.forEach((f) => { cfg[f.id] = f.minutes; });
-  localStorage.setItem('gt-config', JSON.stringify(cfg));
+  const faces = {};
+  FACES.forEach((f) => { faces[f.id] = f.seconds; });
+  localStorage.setItem('gt-config-v2', JSON.stringify({ faces, font }));
+}
+
+function applyFont() {
+  document.body.className = `font-${font}`;
 }
 
 // ---------- Detección de cara ----------
@@ -54,7 +86,7 @@ function onFace(faceId) {
   renderList();
   const face = FACES.find((f) => f.id === faceId);
   if (!face) return;
-  if (face.minutes > 0) startTimer(face.minutes * 60);
+  if (face.seconds > 0) startTimer(face.seconds);
   else pauseTimer();
 }
 
@@ -77,14 +109,16 @@ function onMotion(e) {
 }
 
 // ---------- Timer ----------
-let remaining = 0;     // segundos, cuando está pausado
-let endAt = 0;         // timestamp de fin, cuando está corriendo
+let total = 0;         // duración de la vuelta actual, en segundos (para el borde)
+let remaining = 0;     // segundos restantes cuando está pausado
+let endAt = 0;         // fin, cuando está corriendo
 let running = false;
 let tickId = null;
 let audioCtx = null;
 let wakeLock = null;
 
 function startTimer(seconds) {
+  total = seconds;
   remaining = seconds;
   resumeTimer();
 }
@@ -117,16 +151,34 @@ function finish() {
   update();
 }
 
+function addTime(sec) {
+  if (running) {
+    endAt += sec * 1000;
+  } else {
+    remaining += sec;
+  }
+  total = Math.max(total, running ? (endAt - Date.now()) / 1000 : remaining);
+  if (!running && remaining > 0 && currentFace) els.status.textContent = 'En pausa. Tocá Seguir';
+  update();
+}
+
+function secondsLeft() {
+  return running ? Math.max(0, (endAt - Date.now()) / 1000) : remaining;
+}
+
 function update() {
-  const secs = running ? Math.max(0, (endAt - Date.now()) / 1000) : remaining;
-  const total = Math.ceil(secs);
-  const mm = String(Math.floor(total / 60)).padStart(2, '0');
-  const ss = String(total % 60).padStart(2, '0');
-  els.time.textContent = `${mm}:${ss}`;
+  const secs = secondsLeft();
+  els.time.textContent = fmt(secs);
+  const frac = total > 0 ? Math.min(1, secs / total) : 0;
+  els.ring.style.strokeDashoffset = `${RING_LEN * (1 - frac)}`;
   els.pause.textContent = running ? 'Pausar' : 'Seguir';
-  if (running && secs <= 0) finish();
-  else if (!running && remaining <= 0 && currentFace) els.status.textContent = 'Terminó. Girá el celu para elegir otro tiempo';
-  else els.status.textContent = running ? 'Corriendo' : (remaining > 0 ? 'En pausa' : 'Girá el celu para elegir un tiempo');
+  els.addMin.disabled = els.addSec.disabled = !(running || remaining > 0 || currentFace);
+
+  if (running && secs <= 0) return finish();
+  if (running) els.status.textContent = 'Corriendo';
+  else if (remaining > 0) els.status.textContent = 'En pausa';
+  else if (currentFace) els.status.textContent = 'Terminó. Girá el celu para elegir otro tiempo';
+  else els.status.textContent = 'Girá el celu para elegir un tiempo';
 }
 
 // ---------- Alarma ----------
@@ -169,11 +221,13 @@ function renderList() {
     if (f.id === currentFace) li.classList.add('active');
     const name = document.createElement('span');
     name.textContent = f.label;
-    const mins = document.createElement('span');
-    mins.textContent = f.minutes > 0 ? `${f.minutes} min` : 'pausa';
-    li.append(name, mins);
+    const val = document.createElement('span');
+    val.textContent = f.seconds > 0 ? fmt(f.seconds) : 'pausa';
+    li.append(name, val);
     els.list.append(li);
   });
+  const cur = FACES.find((f) => f.id === currentFace);
+  els.faceName.textContent = cur ? cur.label : '';
 }
 
 async function enableSensors() {
@@ -201,10 +255,14 @@ els.pause.addEventListener('click', () => {
 els.reset.addEventListener('click', () => {
   pauseTimer();
   remaining = 0;
+  total = 0;
   currentFace = null;
   renderList();
   update();
 });
+
+els.addMin.addEventListener('click', () => addTime(60));
+els.addSec.addEventListener('click', () => addTime(10));
 
 els.menu.addEventListener('click', () => {
   renderList();
@@ -220,37 +278,81 @@ els.menuConfigure.addEventListener('click', () => {
   openSettings();
 });
 
-function openSettings() {
+// Borrador de la configuración: solo se aplica al tocar Guardar.
+let draft = null;
+
+function drawSettings() {
+  // fuentes
+  els.fontOptions.innerHTML = '';
+  FONTS.forEach((f) => {
+    const label = document.createElement('label');
+    label.className = draft.font === f.id ? 'active' : '';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'font';
+    input.value = f.id;
+    input.checked = draft.font === f.id;
+    input.addEventListener('change', () => { draft.font = f.id; drawSettings(); });
+    const sample = document.createElement('span');
+    sample.className = `sample ${f.id}`;
+    sample.textContent = f.sample;
+    const name = document.createElement('small');
+    name.textContent = f.label;
+    label.append(input, sample, name);
+    els.fontOptions.append(label);
+  });
+
+  // tiempos
   els.fields.innerHTML = '';
   FACES.forEach((f) => {
-    const row = document.createElement('label');
+    const row = document.createElement('div');
     row.className = 'field';
     const name = document.createElement('span');
+    name.className = 'name';
     name.textContent = f.label;
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.min = '0';
-    input.max = '240';
-    input.value = String(f.minutes);
-    input.dataset.id = f.id;
-    row.append(name, input);
+
+    const stepper = document.createElement('div');
+    stepper.className = 'stepper';
+    const steps = [[-60, '−1 m'], [-10, '−10 s']];
+    const plus = [[10, '+10 s'], [60, '+1 m']];
+    const make = (delta, text) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.addEventListener('click', () => {
+        draft.faces[f.id] = Math.min(MAX_SECONDS, Math.max(0, draft.faces[f.id] + delta));
+        drawSettings();
+      });
+      return b;
+    };
+    const val = document.createElement('span');
+    val.className = 'val';
+    val.textContent = draft.faces[f.id] > 0 ? fmt(draft.faces[f.id]) : 'pausa';
+    stepper.append(...steps.map(([d, t]) => make(d, t)), val, ...plus.map(([d, t]) => make(d, t)));
+
+    row.append(name, stepper);
     els.fields.append(row);
   });
+}
+
+function openSettings() {
+  draft = { font, faces: Object.fromEntries(FACES.map((f) => [f.id, f.seconds])) };
+  drawSettings();
   els.dialog.showModal();
 }
 
 els.form.addEventListener('submit', (e) => {
-  if (e.submitter && e.submitter.value === 'save') {
-    els.fields.querySelectorAll('input').forEach((input) => {
-      const face = FACES.find((f) => f.id === input.dataset.id);
-      const n = Math.max(0, Math.min(240, parseInt(input.value, 10) || 0));
-      face.minutes = n;
-    });
+  if (e.submitter && e.submitter.value === 'save' && draft) {
+    FACES.forEach((f) => { f.seconds = draft.faces[f.id]; });
+    font = draft.font;
+    applyFont();
     saveConfig();
     renderList();
+    update();
   }
+  draft = null;
 });
-els.cancel.addEventListener('click', () => els.dialog.close());
+els.cancel.addEventListener('click', () => { draft = null; els.dialog.close(); });
 
 // ---------- Arranque ----------
 loadConfig();

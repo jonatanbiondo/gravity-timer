@@ -1,4 +1,4 @@
-const CACHE = 'gravity-timer-v1';
+const CACHE = 'gravity-timer-v2';
 const SHELL = [
   './',
   'index.html',

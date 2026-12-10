@@ -3,26 +3,39 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#0b1020">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Gravity Timer</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="font-digital">
   <main>
     <section id="timer-view">
-      <div class="hex"><span id="time">00:00</span></div>
+      <div class="hex-wrap">
+        <svg class="hex-ring" viewBox="0 0 200 173.2" aria-hidden="true">
+          <polygon class="hex-track" points="50,0 150,0 200,86.6 150,173.2 50,173.2 0,86.6" />
+          <polygon id="hex-progress" class="hex-progress" pathLength="600" points="50,0 150,0 200,86.6 150,173.2 50,173.2 0,86.6" />
+        </svg>
+        <div class="hex-face">
+          <span id="time">00:00</span>
+          <span id="face-name"></span>
+        </div>
+      </div>
       <p id="status">Activá los sensores y girá el celu</p>
       <div class="row">
-        <button id="pause-btn" type="button">Pausar</button>
+        <button id="pause-btn" type="button" class="primary">Pausar</button>
         <button id="reset-btn" type="button">Reiniciar</button>
+      </div>
+      <div class="row small">
+        <button id="add-min-btn" type="button">+1 min</button>
+        <button id="add-sec-btn" type="button">+10 s</button>
       </div>
     </section>
 
     <nav class="row bottom">
-      <button id="sensors-btn" type="button">Activar sensores</button>
+      <button id="sensors-btn" type="button" class="primary">Activar sensores</button>
       <button id="menu-btn" type="button">Menú</button>
     </nav>
 
@@ -44,12 +57,14 @@
 
     <dialog id="settings-dialog">
       <form method="dialog" id="settings-form">
-        <h2>Minutos por cara</h2>
-        <p class="hint">0 = pausa. Girá el celu a cada cara para que arranque ese tiempo.</p>
+        <h2>Fuente del reloj</h2>
+        <div class="fonts" id="font-options"></div>
+        <h2>Tiempo por cara</h2>
+        <p class="hint">Usá los botones para sumar o restar. 0 = pausa.</p>
         <div id="settings-fields"></div>
         <div class="row">
           <button type="button" id="settings-cancel">Cancelar</button>
-          <button type="submit" value="save" id="settings-save">Guardar</button>
+          <button type="submit" value="save" id="settings-save" class="primary">Guardar</button>
         </div>
       </form>
     </dialog>

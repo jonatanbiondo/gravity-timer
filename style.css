@@ -1,9 +1,10 @@
 :root {
-  --bg: #0f172a;
-  --panel: #1e293b;
+  --bg: #0b1020;
+  --panel: #151d33;
   --accent: #38bdf8;
+  --accent-2: #a78bfa;
   --text: #e2e8f0;
-  --muted: #94a3b8;
+  --muted: #8593ad;
 }
 
 * { box-sizing: border-box; }
@@ -11,7 +12,7 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
+  background: radial-gradient(circle at 50% 30%, #17213d 0%, var(--bg) 70%);
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -29,45 +30,107 @@ main {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  margin-top: 16px;
+  gap: 14px;
+  margin-top: 12px;
 }
 
-.hex {
-  width: min(70vw, 300px);
-  aspect-ratio: 1 / 0.866;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #1e3a5f, #0b1220);
-  clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+/* ---------- Hexágono con borde de progreso ---------- */
+.hex-wrap {
+  position: relative;
+  width: min(74vw, 320px);
+  aspect-ratio: 200 / 173.2;
+}
+.hex-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.35));
+}
+.hex-track {
+  fill: #0e1629;
+  stroke: #1f2b49;
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+.hex-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 600 600;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.25s linear;
+}
+.hex-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+#face-name {
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
+/* ---------- Fuentes del reloj ---------- */
 #time {
-  font-size: clamp(48px, 16vw, 80px);
+  font-size: clamp(44px, 14vw, 72px);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  line-height: 1;
   color: var(--accent);
 }
+.font-digital #time {
+  font-family: Consolas, "Lucida Console", "Courier New", ui-monospace, monospace;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 6px rgba(56, 189, 248, 0.9), 0 0 18px rgba(56, 189, 248, 0.5);
+}
+.font-sans #time {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.font-serif #time {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+}
 
-#status { color: var(--muted); margin: 0; text-align: center; }
+#status { color: var(--muted); margin: 0; text-align: center; min-height: 1.2em; }
 
-.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.row.small button { padding: 8px 14px; font-size: 0.9rem; }
 
 button {
   font: inherit;
   padding: 12px 18px;
-  border: none;
+  border: 1px solid #22304f;
   border-radius: 12px;
   background: var(--panel);
   color: var(--text);
   cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.2s;
 }
-button:active { transform: scale(0.97); }
-button[disabled] { opacity: 0.5; }
+button:active { transform: scale(0.96); }
+button:disabled { opacity: 0.45; }
+button.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #0b1020;
+  border: none;
+  font-weight: 600;
+}
 
-#faces { width: 100%; max-width: 420px; }
-#faces h2, #test-view h2, dialog h2 { font-size: 1rem; color: var(--muted); font-weight: 600; }
+.bottom { margin-top: auto; }
 
+/* ---------- Menú y configuración ---------- */
 #face-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 #face-list li {
   display: flex;
@@ -80,8 +143,7 @@ button[disabled] { opacity: 0.5; }
 #face-list li.active { border-color: var(--accent); }
 
 #test-view {
-  width: 100%;
-  max-width: 420px;
+  margin-top: 12px;
   background: var(--panel);
   padding: 12px 14px;
   border-radius: 10px;
@@ -89,25 +151,51 @@ button[disabled] { opacity: 0.5; }
 #test-view[hidden] { display: none; }
 pre { margin: 0; color: var(--muted); white-space: pre-wrap; }
 
-.bottom { margin-top: auto; }
-
 dialog {
-  background: var(--panel);
+  background: #111a2e;
   color: var(--text);
-  border: none;
-  border-radius: 14px;
-  width: min(92vw, 380px);
+  border: 1px solid #22304f;
+  border-radius: 16px;
+  width: min(94vw, 400px);
   padding: 20px;
 }
 dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
-.field { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0; }
-.field input {
-  width: 90px;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid #334155;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
+dialog h2 { font-size: 0.95rem; color: var(--muted); font-weight: 600; margin: 12px 0 8px; }
+dialog h2:first-child { margin-top: 0; }
+.hint { color: var(--muted); font-size: 0.85rem; margin: 0 0 8px; }
+
+.fonts { display: flex; gap: 8px; flex-wrap: wrap; }
+.fonts label {
+  flex: 1;
+  text-align: center;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 2px solid transparent;
+  cursor: pointer;
 }
-.hint { color: var(--muted); font-size: 0.9rem; }
+.fonts input { display: none; }
+.fonts label.active { border-color: var(--accent); }
+.fonts .sample { display: block; font-size: 1.3rem; color: var(--accent); }
+.fonts .sample.digital { font-family: Consolas, "Lucida Console", "Courier New", monospace; font-weight: 700; }
+.fonts .sample.sans { font-family: system-ui, sans-serif; font-weight: 800; }
+.fonts .sample.serif { font-family: Georgia, serif; font-weight: 700; }
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid #1c2740;
+}
+.field .name { font-size: 0.95rem; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper button { padding: 6px 8px; font-size: 0.78rem; border-radius: 8px; }
+.stepper .val {
+  min-width: 64px;
+  text-align: center;
+  font-family: Consolas, "Lucida Console", "Courier New", monospace;
+  font-weight: 700;
+  color: var(--accent);
+}
