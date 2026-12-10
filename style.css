@@ -64,7 +64,17 @@ main {
   stroke-dashoffset: 0;
   transition: stroke-dashoffset 0.25s linear;
 }
+/* Halo que gira despacio detrás del hexágono */
+.hex-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: halo-spin 24s linear infinite;
+  opacity: 0.8;
+}
+@keyframes halo-spin { to { transform: rotate(360deg); } }
+
 .hex-face {
+  animation: float 4s ease-in-out infinite;
   position: absolute;
   inset: 0;
   display: flex;
@@ -198,4 +208,13 @@ dialog h2:first-child { margin-top: 0; }
   font-family: Consolas, "Lucida Console", "Courier New", monospace;
   font-weight: 700;
   color: var(--accent);
+}
+
+/* El centro flota como en el agua */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hex-halo, .hex-face { animation: none; }
 }

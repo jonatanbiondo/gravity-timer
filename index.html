@@ -15,6 +15,13 @@
     <section id="timer-view">
       <div class="hex-wrap">
         <svg class="hex-ring" viewBox="0 0 200 173.2" aria-hidden="true">
+          <defs>
+            <linearGradient id="halo-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#38bdf8" stop-opacity="0.9" />
+              <stop offset="1" stop-color="#a78bfa" stop-opacity="0.2" />
+            </linearGradient>
+          </defs>
+          <polygon class="hex-halo" points="50,-8 150,-8 208,86.6 150,181.2 50,181.2 -8,86.6" fill="none" stroke="url(#halo-grad)" stroke-width="2" stroke-dasharray="14 10" />
           <polygon class="hex-track" points="50,0 150,0 200,86.6 150,173.2 50,173.2 0,86.6" />
           <polygon id="hex-progress" class="hex-progress" pathLength="600" points="50,0 150,0 200,86.6 150,173.2 50,173.2 0,86.6" />
         </svg>
