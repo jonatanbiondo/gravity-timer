@@ -29,6 +29,20 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
+      - name: Permitir vertical invertida (180 grados)
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          if 'screenOrientation' not in s:
+              s, n = re.subn(r'(<activity\b[^>]*android:name="\.MainActivity"[^>]*?)(\s*>)',
+                             r'\1 android:screenOrientation="sensorPortrait"\2', s, count=1)
+              assert n == 1, 'MainActivity no encontrado'
+          open(p, 'w', encoding='utf-8').write(s)
+          print('orientation OK')
+          PY
+
       - name: Compilar APK de debug
         working-directory: android
         run: |
