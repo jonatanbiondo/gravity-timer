@@ -22,7 +22,7 @@ const RING_LEN = 600;      // largo del borde del hexágono (pathLength)
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  time: $('time'), faceName: $('face-name'), status: $('status'),
+  time: $('time'), faceName: $('face-name'), inner: $('hex-inner'), status: $('status'),
   pause: $('pause-btn'), reset: $('reset-btn'), addMin: $('add-min-btn'), addSec: $('add-sec-btn'),
   ring: $('hex-progress'), list: $('face-list'), testView: $('test-view'),
   detected: $('detected'), raw: $('raw'), sensors: $('sensors-btn'), menu: $('menu-btn'),
@@ -94,6 +94,7 @@ function onMotion(e) {
   const g = e.accelerationIncludingGravity;
   if (!g) return;
   const x = g.x || 0, y = g.y || 0, z = g.z || 0;
+  levelNumbers(x, y);
   els.raw.textContent = `x: ${x.toFixed(1)}  y: ${y.toFixed(1)}  z: ${z.toFixed(1)}`;
 
   const face = classify(x, y, z);
@@ -106,6 +107,18 @@ function onMotion(e) {
     return;
   }
   if (face && face !== currentFace && now - candidateSince >= STABLE_MS) onFace(face);
+}
+
+// ---------- Números a nivel (siguen la gravedad, el resto gira con el celu) ----------
+let gSmoothX = 0, gSmoothY = 9.8;
+function levelNumbers(x, y) {
+  gSmoothX = gSmoothX * 0.8 + x * 0.2;
+  gSmoothY = gSmoothY * 0.8 + y * 0.2;
+  // Con el celu casi plano no hay dirección "abajo" clara: no movemos nada.
+  if (Math.hypot(gSmoothX, gSmoothY) < 3) return;
+  const screenAngle = (screen.orientation && screen.orientation.angle) || 0;
+  const deg = Math.atan2(gSmoothX, gSmoothY) * 180 / Math.PI - screenAngle;
+  els.inner.style.transform = `rotate(${deg.toFixed(1)}deg)`;
 }
 
 // ---------- Timer ----------

@@ -218,3 +218,13 @@ dialog h2:first-child { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   .hex-halo, .hex-face { animation: none; }
 }
+
+/* Los números se mantienen a nivel según la gravedad */
+.hex-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  will-change: transform;
+  transition: transform 0.12s linear;
+}

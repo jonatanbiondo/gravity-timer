@@ -29,19 +29,56 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
-      - name: Permitir vertical invertida (180 grados)
+      - name: Girar la pantalla por sensor (sin depender del auto-giro)
         run: |
-          python3 - <<'PY'
-          import re
-          p = 'android/app/src/main/AndroidManifest.xml'
-          s = open(p, encoding='utf-8').read()
-          if 'screenOrientation' not in s:
-              s, n = re.subn(r'(<activity\b[^>]*android:name="\.MainActivity"[^>]*?)(\s*>)',
-                             r'\1 android:screenOrientation="sensorPortrait"\2', s, count=1)
-              assert n == 1, 'MainActivity no encontrado'
-          open(p, 'w', encoding='utf-8').write(s)
-          print('orientation OK')
-          PY
+          DIR=android/app/src/main/java/com/jonatanbiondo/gravitytimer
+          mkdir -p "$DIR"
+          cat > "$DIR/MainActivity.java" <<'JAVA'
+          package com.jonatanbiondo.gravitytimer;
+
+          import android.content.pm.ActivityInfo;
+          import android.os.Bundle;
+          import android.view.OrientationEventListener;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              private OrientationEventListener listener;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  // Lee el sensor del celu directamente: funciona aunque el auto-giro esté apagado.
+                  listener = new OrientationEventListener(this) {
+                      @Override
+                      public void onOrientationChanged(int deg) {
+                          if (deg == ORIENTATION_UNKNOWN) return;
+                          int want;
+                          if (deg >= 160 && deg <= 200) {
+                              want = ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT;
+                          } else if (deg >= 340 || deg <= 20) {
+                              want = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+                          } else {
+                              return; // landscape: no cambiamos
+                          }
+                          if (getRequestedOrientation() != want) setRequestedOrientation(want);
+                      }
+                  };
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (listener.canDetectOrientation()) listener.enable();
+              }
+
+              @Override
+              protected void onPause() {
+                  super.onPause();
+                  listener.disable();
+              }
+          }
+          JAVA
+          head -3 "$DIR/MainActivity.java"
 
       - name: Compilar APK de debug
         working-directory: android
