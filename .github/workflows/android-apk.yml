@@ -195,9 +195,12 @@ jobs:
                           .setContentTitle("Gravity Timer")
                           .setContentIntent(openAppIntent())
                           .setOngoing(true)
-                          .setOnlyAlertOnce(true)
-                          .setRequestPromotedOngoing(true)
-                          .setShortCriticalText(fmt(left));
+                          .setOnlyAlertOnce(true);
+                  // Mismas claves que setRequestPromotedOngoing / setShortCriticalText (Android 16).
+                  android.os.Bundle live = new android.os.Bundle();
+                  live.putBoolean("android.requestPromotedOngoing", true);
+                  live.putCharSequence("android.shortCriticalText", fmt(left));
+                  nb.addExtras(live);
 
                   if (running) {
                       nb.setWhen(endAt).setShowWhen(true).setUsesChronometer(true)
@@ -386,6 +389,7 @@ jobs:
               '\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
               '\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
               '\n    <uses-permission android:name="android.permission.VIBRATE" />',
+              '\n    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />',
           ])
           s, n1 = re.subn(r'(<manifest\b[^>]*>)', lambda m: m.group(1) + perms, s, count=1)
           service = ('\n        <service android:name="com.jonatanbiondo.gravitytimer.TimerService"'
