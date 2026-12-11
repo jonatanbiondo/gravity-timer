@@ -29,11 +29,270 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
-      - name: Girar la pantalla por sensor (sin depender del auto-giro)
+      - name: Servicio de timer en segundo plano y alarma nativa
         run: |
           DIR=android/app/src/main/java/com/jonatanbiondo/gravitytimer
           mkdir -p "$DIR"
-          cat > "$DIR/MainActivity.java" <<'JAVA'
+          cat > "$DIR/TimerService.java" <<'JAVA1'
+          package com.jonatanbiondo.gravitytimer;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Intent;
+          import android.media.AudioAttributes;
+          import android.media.AudioManager;
+          import android.media.RingtoneManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.IBinder;
+          import android.os.Looper;
+          import androidx.core.app.NotificationCompat;
+
+          // Temporizador que corre en primer plano: sigue con la pantalla bloqueada y suena la alarma.
+          public class TimerService extends Service {
+              public static final String ACTION_RESUME = "resume";
+              public static final String ACTION_PAUSE = "pause";
+              public static final String ACTION_ADD = "add";
+              public static final String ACTION_STOP = "stop";
+
+              static final String CH_TIMER = "gt_timer";
+              static final String CH_ALARM = "gt_alarm";
+              static final int NOTIF_ID = 1;
+              static final int ALARM_ID = 2;
+
+              private final Handler handler = new Handler(Looper.getMainLooper());
+              private final Runnable onFinish = new Runnable() {
+                  @Override
+                  public void run() { finishTimer(); }
+              };
+              private long endAt = 0;
+              private long remainingMs = 0;
+              private boolean running = false;
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createChannels();
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  // Debe llamar a startForeground enseguida, si no Android corta el servicio.
+                  startForeground(NOTIF_ID, buildTimerNotification());
+
+                  String action = intent != null ? intent.getAction() : null;
+                  int sec = intent != null ? intent.getIntExtra("seconds", 0) : 0;
+
+                  if (ACTION_RESUME.equals(action)) {
+                      if (sec > 0) remainingMs = sec * 1000L;
+                      if (remainingMs > 0) startCountdown();
+                  } else if (ACTION_PAUSE.equals(action)) {
+                      pauseCountdown();
+                  } else if (ACTION_ADD.equals(action)) {
+                      if (running) {
+                          endAt += sec * 1000L;
+                          scheduleFinish();
+                      } else {
+                          remainingMs += sec * 1000L;
+                      }
+                  } else if (ACTION_STOP.equals(action)) {
+                      cancelAll();
+                      return START_NOT_STICKY;
+                  }
+
+                  if (!running && remainingMs <= 0) {
+                      cancelAll();
+                      return START_NOT_STICKY;
+                  }
+                  updateTimerNotification();
+                  return START_NOT_STICKY;
+              }
+
+              private void startCountdown() {
+                  running = true;
+                  endAt = System.currentTimeMillis() + remainingMs;
+                  scheduleFinish();
+              }
+
+              private void pauseCountdown() {
+                  if (!running) return;
+                  remainingMs = Math.max(0, endAt - System.currentTimeMillis());
+                  running = false;
+                  handler.removeCallbacks(onFinish);
+              }
+
+              private void scheduleFinish() {
+                  handler.removeCallbacks(onFinish);
+                  handler.postDelayed(onFinish, Math.max(0, endAt - System.currentTimeMillis()));
+              }
+
+              private void finishTimer() {
+                  running = false;
+                  remainingMs = 0;
+                  stopForeground(true);   // quita la notificación de corriendo
+                  showAlarm();
+                  stopSelf();
+              }
+
+              private void cancelAll() {
+                  handler.removeCallbacks(onFinish);
+                  running = false;
+                  remainingMs = 0;
+                  stopForeground(true);
+                  stopSelf();
+              }
+
+              private void updateTimerNotification() {
+                  NotificationManager nm = getSystemService(NotificationManager.class);
+                  nm.notify(NOTIF_ID, buildTimerNotification());
+              }
+
+              private Notification buildTimerNotification() {
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH_TIMER)
+                          .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                          .setContentTitle("Gravity Timer")
+                          .setContentIntent(openAppIntent())
+                          .setOngoing(true)
+                          .setOnlyAlertOnce(true)
+                          .setPriority(NotificationCompat.PRIORITY_LOW);
+
+                  if (running) {
+                      b.setWhen(endAt).setShowWhen(true).setUsesChronometer(true)
+                              .setChronometerCountDown(true).setContentText("Corriendo");
+                      b.addAction(android.R.drawable.ic_media_pause, "Pausar", servicePending(ACTION_PAUSE, 10, 0));
+                  } else {
+                      b.setContentText("En pausa · " + fmt(remainingMs));
+                      b.addAction(android.R.drawable.ic_media_play, "Seguir", servicePending(ACTION_RESUME, 11, 0));
+                  }
+                  b.addAction(android.R.drawable.ic_input_add, "+1 min", servicePending(ACTION_ADD, 12, 60));
+                  return b.build();
+              }
+
+              private void showAlarm() {
+                  Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+                  Notification n = new NotificationCompat.Builder(this, CH_ALARM)
+                          .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                          .setContentTitle("¡Terminó el tiempo!")
+                          .setContentText("Gravity Timer")
+                          .setCategory(NotificationCompat.CATEGORY_ALARM)
+                          .setPriority(NotificationCompat.PRIORITY_MAX)
+                          .setSound(uri, AudioManager.STREAM_ALARM)
+                          .setVibrate(new long[]{0, 400, 200, 400, 200, 400})
+                          .setAutoCancel(true)
+                          .setContentIntent(openAppIntent())
+                          .build();
+                  getSystemService(NotificationManager.class).notify(ALARM_ID, n);
+              }
+
+              private PendingIntent openAppIntent() {
+                  Intent i = new Intent(this, MainActivity.class)
+                          .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  return PendingIntent.getActivity(this, 0, i,
+                          PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+              }
+
+              private PendingIntent servicePending(String action, int requestCode, int seconds) {
+                  Intent i = new Intent(this, TimerService.class).setAction(action).putExtra("seconds", seconds);
+                  return PendingIntent.getService(this, requestCode, i,
+                          PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+              }
+
+              private void createChannels() {
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+                  NotificationManager nm = getSystemService(NotificationManager.class);
+                  NotificationChannel t = new NotificationChannel(CH_TIMER, "Temporizador en curso", NotificationManager.IMPORTANCE_LOW);
+                  t.setSound(null, null);
+                  nm.createNotificationChannel(t);
+
+                  Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+                  NotificationChannel a = new NotificationChannel(CH_ALARM, "Alarma", NotificationManager.IMPORTANCE_HIGH);
+                  a.setSound(uri, new AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_ALARM)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                          .build());
+                  a.enableVibration(true);
+                  nm.createNotificationChannel(a);
+              }
+
+              private static String fmt(long ms) {
+                  long t = (ms + 999) / 1000;
+                  return String.format("%02d:%02d", t / 60, t % 60);
+              }
+
+              @Override
+              public void onDestroy() {
+                  handler.removeCallbacks(onFinish);
+                  super.onDestroy();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) { return null; }
+          }
+          JAVA1
+          cat > "$DIR/GravityTimerPlugin.java" <<'JAVA2'
+          package com.jonatanbiondo.gravitytimer;
+
+          import android.Manifest;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          // Puente entre la web (app.js) y el servicio nativo del timer.
+          @CapacitorPlugin(name = "GravityTimer")
+          public class GravityTimerPlugin extends Plugin {
+
+              private void send(String action, PluginCall call) {
+                  Intent i = new Intent(getContext(), TimerService.class).setAction(action);
+                  if (call != null) i.putExtra("seconds", call.getInt("seconds", 0));
+                  ContextCompat.startForegroundService(getContext(), i);
+              }
+
+              private void askNotifications() {
+                  if (Build.VERSION.SDK_INT >= 33
+                          && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS)
+                          != PackageManager.PERMISSION_GRANTED
+                          && getActivity() != null) {
+                      ActivityCompat.requestPermissions(getActivity(), new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+                  }
+              }
+
+              @PluginMethod
+              public void resume(PluginCall call) {
+                  askNotifications();
+                  send(TimerService.ACTION_RESUME, call);
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void pause(PluginCall call) {
+                  send(TimerService.ACTION_PAUSE, null);
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void add(PluginCall call) {
+                  send(TimerService.ACTION_ADD, call);
+                  call.resolve();
+              }
+
+              @PluginMethod
+              public void stop(PluginCall call) {
+                  send(TimerService.ACTION_STOP, null);
+                  call.resolve();
+              }
+          }
+          JAVA2
+          cat > "$DIR/MainActivity.java" <<'JAVA3'
           package com.jonatanbiondo.gravitytimer;
 
           import android.content.pm.ActivityInfo;
@@ -46,8 +305,9 @@ jobs:
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(GravityTimerPlugin.class);
                   super.onCreate(savedInstanceState);
-                  // Lee el sensor del celu directamente: funciona aunque el auto-giro esté apagado.
+                  // Gira la pantalla desde el sensor del celu, sin depender del auto-giro.
                   listener = new OrientationEventListener(this) {
                       @Override
                       public void onOrientationChanged(int deg) {
@@ -58,17 +318,36 @@ jobs:
                           } else if (deg >= 340 || deg <= 20) {
                               want = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
                           } else {
-                              return; // landscape: no cambiamos
+                              return;
                           }
                           if (getRequestedOrientation() != want) setRequestedOrientation(want);
                       }
                   };
                   if (listener.canDetectOrientation()) listener.enable();
               }
-
           }
-          JAVA
-          head -3 "$DIR/MainActivity.java"
+          JAVA3
+          python3 - <<'PY'
+          import re
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          perms = ''.join([
+              '\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
+              '\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '\n    <uses-permission android:name="android.permission.VIBRATE" />',
+          ])
+          s, n1 = re.subn(r'(<manifest\b[^>]*>)', lambda m: m.group(1) + perms, s, count=1)
+          service = ('\n        <service android:name="com.jonatanbiondo.gravitytimer.TimerService"'
+                     ' android:exported="false" android:foregroundServiceType="specialUse">'
+                     '\n            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"'
+                     ' android:value="Temporizador en curso" />'
+                     '\n        </service>\n    ')
+          assert n1 == 1 and s.count('</application>') == 1
+          s = s.replace('</application>', service + '</application>', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('manifest OK')
+          PY
 
       - name: Compilar APK de debug
         working-directory: android

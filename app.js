@@ -21,6 +21,9 @@ const STABLE_MS = 400;     // cuánto tiempo debe quedarse en una cara para cont
 const RING_LEN = 600;      // largo del borde del hexágono (pathLength)
 
 const $ = (id) => document.getElementById(id);
+// En el APK el timer corre en un servicio nativo (sigue con la pantalla bloqueada).
+const Native = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
+  && window.Capacitor.Plugins && window.Capacitor.Plugins.GravityTimer) || null;
 const els = {
   time: $('time'), faceName: $('face-name'), inner: $('hex-inner'), status: $('status'),
   pause: $('pause-btn'), reset: $('reset-btn'), addMin: $('add-min-btn'), addSec: $('add-sec-btn'),
@@ -138,6 +141,7 @@ function startTimer(seconds) {
 
 function resumeTimer() {
   if (remaining <= 0) return;
+  if (Native) Native.resume({ seconds: Math.ceil(remaining) }).catch(() => {});
   endAt = Date.now() + remaining * 1000;
   running = true;
   clearInterval(tickId);
@@ -148,6 +152,7 @@ function resumeTimer() {
 
 function pauseTimer() {
   if (!running) return;
+  if (Native) Native.pause().catch(() => {});
   remaining = Math.max(0, (endAt - Date.now()) / 1000);
   running = false;
   clearInterval(tickId);
@@ -160,11 +165,12 @@ function finish() {
   remaining = 0;
   clearInterval(tickId);
   releaseWakeLock();
-  alarm();
+  if (!Native) alarm(); // en el APK la alarma la da el servicio nativo
   update();
 }
 
 function addTime(sec) {
+  if (Native) Native.add({ seconds: sec }).catch(() => {});
   if (running) {
     endAt += sec * 1000;
   } else {
@@ -266,6 +272,7 @@ els.pause.addEventListener('click', () => {
 });
 
 els.reset.addEventListener('click', () => {
+  if (Native) Native.stop().catch(() => {});
   pauseTimer();
   remaining = 0;
   total = 0;
