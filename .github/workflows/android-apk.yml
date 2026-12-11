@@ -71,6 +71,7 @@ jobs:
               };
               private long endAt = 0;
               private long remainingMs = 0;
+              private long totalMs = 0;
               private boolean running = false;
 
               @Override
@@ -88,11 +89,15 @@ jobs:
                   int sec = intent != null ? intent.getIntExtra("seconds", 0) : 0;
 
                   if (ACTION_RESUME.equals(action)) {
-                      if (sec > 0) remainingMs = sec * 1000L;
+                      if (sec > 0) {
+                          if (remainingMs <= 0) totalMs = sec * 1000L;
+                          remainingMs = sec * 1000L;
+                      }
                       if (remainingMs > 0) startCountdown();
                   } else if (ACTION_PAUSE.equals(action)) {
                       pauseCountdown();
                   } else if (ACTION_ADD.equals(action)) {
+                      totalMs += sec * 1000L;
                       if (running) {
                           endAt += sec * 1000L;
                           scheduleFinish();
@@ -152,6 +157,7 @@ jobs:
               }
 
               private Notification buildTimerNotification() {
+                  if (Build.VERSION.SDK_INT >= 36) return buildLiveNotification();
                   NotificationCompat.Builder b = new NotificationCompat.Builder(this, CH_TIMER)
                           .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                           .setContentTitle("Gravity Timer")
@@ -177,6 +183,43 @@ jobs:
                       ex.putString("android.shortCriticalText", fmt(left));
                   }
                   return b.build();
+              }
+
+              // Android 16 (One UI 8): notificación en vivo para la Now Bar y la isla dinámica.
+              private Notification buildLiveNotification() {
+                  long left = running ? Math.max(0, endAt - System.currentTimeMillis()) : remainingMs;
+                  int pct = totalMs > 0 ? (int) Math.min(100, left * 100 / totalMs) : 0;
+
+                  Notification.Builder nb = new Notification.Builder(this, CH_TIMER)
+                          .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                          .setContentTitle("Gravity Timer")
+                          .setContentIntent(openAppIntent())
+                          .setOngoing(true)
+                          .setOnlyAlertOnce(true)
+                          .setRequestPromotedOngoing(true)
+                          .setShortCriticalText(fmt(left));
+
+                  if (running) {
+                      nb.setWhen(endAt).setShowWhen(true).setUsesChronometer(true)
+                              .setChronometerCountDown(true).setContentText("Corriendo");
+                      nb.addAction(new Notification.Action.Builder(
+                              android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause),
+                              "Pausar", servicePending(ACTION_PAUSE, 10, 0)).build());
+                  } else {
+                      nb.setContentText("En pausa · " + fmt(remainingMs)).setUsesChronometer(false);
+                      nb.addAction(new Notification.Action.Builder(
+                              android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_play),
+                              "Seguir", servicePending(ACTION_RESUME, 11, 0)).build());
+                  }
+                  nb.addAction(new Notification.Action.Builder(
+                          android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_input_add),
+                          "+1 min", servicePending(ACTION_ADD, 12, 60)).build());
+
+                  Notification.ProgressStyle style = new Notification.ProgressStyle()
+                          .setProgressSegments(java.util.Collections.singletonList(new Notification.ProgressStyle.Segment(100)))
+                          .setProgress(pct);
+                  nb.setStyle(style);
+                  return nb.build();
               }
 
               private void showAlarm() {
