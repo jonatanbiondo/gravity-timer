@@ -59,7 +59,7 @@ jobs:
               public static final String ACTION_ADD = "add";
               public static final String ACTION_STOP = "stop";
 
-              static final String CH_TIMER = "gt_timer";
+              static final String CH_TIMER = "gt_timer2";
               static final String CH_ALARM = "gt_alarm";
               static final int NOTIF_ID = 1;
               static final int ALARM_ID = 2;
@@ -169,6 +169,13 @@ jobs:
                       b.addAction(android.R.drawable.ic_media_play, "Seguir", servicePending(ACTION_RESUME, 11, 0));
                   }
                   b.addAction(android.R.drawable.ic_input_add, "+1 min", servicePending(ACTION_ADD, 12, 60));
+                  if (running || remainingMs > 0) {
+                      // Android 16 / One UI 8: notificación "en vivo" (isla dinámica y Now Bar).
+                      android.os.Bundle ex = b.getExtras();
+                      ex.putBoolean("android.requestPromotedOngoing", true);
+                      long left = running ? Math.max(0, endAt - System.currentTimeMillis()) : remainingMs;
+                      ex.putString("android.shortCriticalText", fmt(left));
+                  }
                   return b.build();
               }
 
@@ -204,7 +211,7 @@ jobs:
               private void createChannels() {
                   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
                   NotificationManager nm = getSystemService(NotificationManager.class);
-                  NotificationChannel t = new NotificationChannel(CH_TIMER, "Temporizador en curso", NotificationManager.IMPORTANCE_LOW);
+                  NotificationChannel t = new NotificationChannel(CH_TIMER, "Temporizador en curso", NotificationManager.IMPORTANCE_DEFAULT);
                   t.setSound(null, null);
                   nm.createNotificationChannel(t);
 
@@ -348,6 +355,11 @@ jobs:
           open(p, 'w', encoding='utf-8').write(s)
           print('manifest OK')
           PY
+
+      - name: Apuntar a Android 16 (API 36) para notificaciones en vivo
+        run: |
+          sed -i -E 's/(compileSdkVersion|targetSdkVersion) *= *[0-9]+/\1 = 36/' android/variables.gradle
+          grep -E 'SdkVersion' android/variables.gradle
 
       - name: Compilar APK de debug
         working-directory: android
