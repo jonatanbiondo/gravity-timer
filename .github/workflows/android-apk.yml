@@ -63,19 +63,9 @@ jobs:
                           if (getRequestedOrientation() != want) setRequestedOrientation(want);
                       }
                   };
-              }
-
-              @Override
-              protected void onResume() {
-                  super.onResume();
                   if (listener.canDetectOrientation()) listener.enable();
               }
 
-              @Override
-              protected void onPause() {
-                  super.onPause();
-                  listener.disable();
-              }
           }
           JAVA
           head -3 "$DIR/MainActivity.java"
